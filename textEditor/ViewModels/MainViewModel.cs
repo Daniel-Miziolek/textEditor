@@ -60,7 +60,7 @@ namespace TextEditor.ViewModels
         {
             var dialog = new SaveFileDialog
             {
-                Filter = "Pliki tekstowe (*.txt)|*.txt|Wszystkie pliki (*.*)|*.*",
+                Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
                 DefaultExt = ".txt",
                 FileName = _filePath is null ? string.Empty : Path.GetFileName(_filePath)
             };
@@ -80,11 +80,11 @@ namespace TextEditor.ViewModels
             }
             catch (IOException ex)
             {
-                MessageBox.Show($"Nie udało się zapisać pliku:\n{ex.Message}", "Błąd zapisu", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to save file:\n{ex.Message}", "Save error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             catch (UnauthorizedAccessException ex)
             {
-                MessageBox.Show($"Brak uprawnień do zapisu:\n{ex.Message}", "Błąd zapisu", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"No permission to write:\n{ex.Message}", "Save error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
