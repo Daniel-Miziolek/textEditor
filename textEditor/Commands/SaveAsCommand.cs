@@ -1,16 +1,17 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace TextEditor.Commands
+﻿namespace TextEditor.Commands
 {
     public class SaveAsCommand : CommandBase
     {
+        private readonly Action _onSaveAs;
+
+        public SaveAsCommand(Action onSaveAs)
+        {
+            _onSaveAs = onSaveAs;
+        }
+
         public override void Execute(object? parameter)
         {
-            throw new NotImplementedException();
+            _onSaveAs();
         }
     }
 }
