@@ -258,6 +258,27 @@ namespace TextEditor
             return _buffer.CharAt(pos);
         }
 
+        public string GetSelectedText()
+        {
+            if (!HasSelection)
+                return string.Empty;
+
+            var sb = new StringBuilder(SelectionEnd - SelectionStart);
+
+            for (int i = SelectionStart; i < SelectionEnd; i++)
+                sb.Append(_buffer.CharAt(i));
+
+            return sb.ToString();
+        }
+
+        public void Paste(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+
+            Insert(text.Replace("\r\n", "\n").Replace('\r', '\n'));
+        }
+
         public override string ToString()
         {
             return _buffer.ToString();

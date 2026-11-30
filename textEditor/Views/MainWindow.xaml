@@ -24,6 +24,11 @@
                 <Separator />
                 <MenuItem Header="Exit" Command="{Binding Exit}" />
             </MenuItem>
+            <MenuItem Header="Edit">
+                <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" />
+                <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" />
+                <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" />
+            </MenuItem>
         </Menu>
 
         <controls:TextEditorControl Document="{Binding Document}" />

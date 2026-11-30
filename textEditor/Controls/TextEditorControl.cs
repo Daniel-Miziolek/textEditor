@@ -47,6 +47,71 @@ namespace TextEditor.Controls
                 Focus();
                 InvalidateVisual();
             };
+
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, (_, _) => CopySelection(), CanCopyOrCut));
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Cut, (_, _) => CutSelection(), CanCopyOrCut));
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Paste, (_, _) => PasteFromClipboard(), CanPaste));
+        }
+
+        private void CanCopyOrCut(object sender, CanExecuteRoutedEventArgs e)
+        {
+            e.CanExecute = Document?.HasSelection == true;
+            e.Handled = true;
+        }
+
+        private void CanPaste(object sender, CanExecuteRoutedEventArgs e)
+        {
+            e.CanExecute = Document is not null && Clipboard.ContainsText();
+            e.Handled = true;
+        }
+
+        private bool CopySelection()
+        {
+            if (Document is null || !Document.HasSelection)
+                return false;
+
+            try
+            {
+                Clipboard.SetText(Document.GetSelectedText().Replace("\n", "\r\n"));
+                return true;
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                return false;
+            }
+        }
+
+        private void CutSelection()
+        {
+            if (Document is null || !CopySelection())
+                return;
+
+            Document.DeleteSelection();
+            EnsureCursorVisible();
+            InvalidateVisual();
+        }
+
+        private void PasteFromClipboard()
+        {
+            if (Document is null)
+                return;
+
+            string text;
+            try
+            {
+                if (!Clipboard.ContainsText())
+                    return;
+
+                text = Clipboard.GetText();
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                return;
+            }
+
+            Document.Paste(text);
+            EnsureCursorVisible();
+            InvalidateVisual();
         }
 
         private static void OnDocumentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
