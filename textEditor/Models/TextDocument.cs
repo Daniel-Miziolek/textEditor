@@ -7,6 +7,8 @@ namespace TextEditor
 {
     public class TextDocument
     {
+        public event EventHandler? Changed;
+
         public GapBuffer _buffer { get; }
 
         public int CursorPosition { get; private set; }
@@ -143,6 +145,94 @@ namespace TextEditor
                 CursorPosition++;
 
             _preferredColumn = -1;
+        }
+
+        public void MoveWordLeft()
+        {
+            int pos = CursorPosition;
+
+            if (pos > 0 && _buffer.CharAt(pos - 1) == '\n')
+            {
+                pos--;
+            }
+            else
+            {
+                while (pos > 0 && IsInlineWhitespace(_buffer.CharAt(pos - 1)))
+                    pos--;
+
+                if (pos > 0 && _buffer.CharAt(pos - 1) != '\n')
+                {
+                    int charClass = GetCharClass(_buffer.CharAt(pos - 1));
+                    while (pos > 0 && _buffer.CharAt(pos - 1) != '\n' && GetCharClass(_buffer.CharAt(pos - 1)) == charClass)
+                        pos--;
+                }
+            }
+
+            CursorPosition = pos;
+            _preferredColumn = -1;
+        }
+
+        public void MoveWordRight()
+        {
+            int pos = CursorPosition;
+
+            if (pos < Length && _buffer.CharAt(pos) == '\n')
+            {
+                pos++;
+            }
+            else
+            {
+                if (pos < Length)
+                {
+                    int charClass = GetCharClass(_buffer.CharAt(pos));
+                    while (pos < Length && _buffer.CharAt(pos) != '\n' && GetCharClass(_buffer.CharAt(pos)) == charClass)
+                        pos++;
+                }
+
+                while (pos < Length && IsInlineWhitespace(_buffer.CharAt(pos)))
+                    pos++;
+            }
+
+            CursorPosition = pos;
+            _preferredColumn = -1;
+        }
+
+        private static bool IsInlineWhitespace(char c)
+        {
+            return c != '\n' && char.IsWhiteSpace(c);
+        }
+
+        private static int GetCharClass(char c)
+        {
+            if (char.IsWhiteSpace(c))
+                return 0;
+
+            if (char.IsLetterOrDigit(c) || c == '_')
+                return 1;
+
+            return 2;
+        }
+
+        public void SetCursorPosition(int position)
+        {
+            CursorPosition = Math.Clamp(position, 0, Length);
+            _preferredColumn = -1;
+        }
+
+        public void BeginSelectionAt(int position)
+        {
+            ClearSelection();
+            SetCursorPosition(position);
+            _selectionAnchor = CursorPosition;
+        }
+
+        public void ExtendSelectionTo(int position)
+        {
+            if (_selectionAnchor < 0)
+                _selectionAnchor = CursorPosition;
+
+            SetCursorPosition(position);
+            UpdateSelection();
         }
 
         public void MoveToLeftAndClearSelection()
@@ -332,6 +422,8 @@ namespace TextEditor
 
             if (c == '\n')
                 _lineStarts.Insert(LineIndexAt(pos) + 1, pos + 1);
+
+            Changed?.Invoke(this, EventArgs.Empty);
         }
 
         private void DeleteRange(int pos, int count)
@@ -354,6 +446,8 @@ namespace TextEditor
             }
 
             _buffer.Delete(pos, count);
+
+            Changed?.Invoke(this, EventArgs.Empty);
         }
 
         private int LineIndexAt(int position)

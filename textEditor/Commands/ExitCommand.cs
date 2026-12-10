@@ -2,9 +2,16 @@
 {
     public class ExitCommand : CommandBase
     {
+        private readonly Action _onExit;
+
+        public ExitCommand(Action onExit)
+        {
+            _onExit = onExit;
+        }
+
         public override void Execute(object? parameter)
         {
-            throw new NotImplementedException();
+            _onExit();
         }
     }
 }

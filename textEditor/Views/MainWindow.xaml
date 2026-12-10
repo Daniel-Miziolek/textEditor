@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:TextEditor.ViewModels"
         xmlns:controls="clr-namespace:TextEditor.Controls"
-        Title="Text Editor">
+        Title="{Binding Title}"
+        Closing="OnClosing">
 
     <Window.DataContext>
         <vm:MainViewModel />
@@ -11,6 +12,7 @@
 
     <Window.InputBindings>
         <KeyBinding Key="N" Modifiers="Control" Command="{Binding NewFile}" />
+        <KeyBinding Key="O" Modifiers="Control" Command="{Binding Open}" />
         <KeyBinding Key="S" Modifiers="Control" Command="{Binding Save}" />
         <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAs}" />
     </Window.InputBindings>
@@ -19,10 +21,11 @@
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="File">
                 <MenuItem Header="New" Command="{Binding NewFile}" InputGestureText="Ctrl+N" />
+                <MenuItem Header="Open..." Command="{Binding Open}" InputGestureText="Ctrl+O" />
                 <MenuItem Header="Save" Command="{Binding Save}" InputGestureText="Ctrl+S" />
-                <MenuItem Header="Save as" Command="{Binding SaveAs}" InputGestureText="Ctrl+Shift+S" />
+                <MenuItem Header="Save as..." Command="{Binding SaveAs}" InputGestureText="Ctrl+Shift+S" />
                 <Separator />
-                <MenuItem Header="Exit" Command="{Binding Exit}" />
+                <MenuItem Header="Exit" Command="{Binding Exit}" InputGestureText="Alt+F4" />
             </MenuItem>
             <MenuItem Header="Edit">
                 <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" />

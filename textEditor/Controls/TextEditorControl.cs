@@ -300,14 +300,26 @@ namespace TextEditor.Controls
             switch (e.Key)
             {
                 case Key.Left:
-                    if (shift)
+                    if (ctrl)
+                    {
+                        Document.MoveWordLeft();
+                        if (!shift)
+                            Document.ClearSelection();
+                    }
+                    else if (shift)
                         Document.MoveToLeft();
                     else
                         Document.MoveToLeftAndClearSelection();
                     break;
 
                 case Key.Right:
-                    if (shift)
+                    if (ctrl)
+                    {
+                        Document.MoveWordRight();
+                        if (!shift)
+                            Document.ClearSelection();
+                    }
+                    else if (shift)
                         Document.MoveToRight();
                     else
                         Document.MoveToRightAndClearSelection();
@@ -382,7 +394,77 @@ namespace TextEditor.Controls
 
             Focus();
 
+            if (Document is not null && e.ChangedButton == MouseButton.Left)
+            {
+                int position = GetPositionFromPoint(e.GetPosition(this));
+                bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
+                if (shift)
+                    Document.ExtendSelectionTo(position);
+                else
+                    Document.BeginSelectionAt(position);
+
+                CaptureMouse();
+                EnsureCursorVisible();
+                InvalidateVisual();
+            }
+
             e.Handled = true;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+
+            if (Document is null || !IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed)
+                return;
+
+            Document.ExtendSelectionTo(GetPositionFromPoint(e.GetPosition(this)));
+            EnsureCursorVisible();
+            InvalidateVisual();
+
+            e.Handled = true;
+        }
+
+        protected override void OnMouseUp(MouseButtonEventArgs e)
+        {
+            base.OnMouseUp(e);
+
+            if (e.ChangedButton == MouseButton.Left && IsMouseCaptured)
+                ReleaseMouseCapture();
+
+            e.Handled = true;
+        }
+
+        private int GetPositionFromPoint(Point point)
+        {
+            var document = Document;
+            if (document is null)
+                return 0;
+
+            int line = (int)Math.Floor((point.Y - 10 + _verticalOffset) / _fontSize);
+            line = Math.Clamp(line, 0, document.LineCount - 1);
+
+            string lineText = document.GetLine(line);
+            double targetX = point.X - 10 + _horizontalOffset;
+
+            int column = lineText.Length;
+            double previousWidth = 0;
+
+            for (int i = 1; i <= lineText.Length; i++)
+            {
+                double width = CreateFormattedText(lineText.Substring(0, i)).WidthIncludingTrailingWhitespace;
+
+                if (targetX < width)
+                {
+                    column = targetX - previousWidth < width - targetX ? i - 1 : i;
+                    break;
+                }
+
+                previousWidth = width;
+            }
+
+            return document.GetLineStart(line) + column;
         }
     }
 }

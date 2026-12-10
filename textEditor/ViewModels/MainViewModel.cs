@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
@@ -9,10 +10,16 @@ namespace TextEditor.ViewModels
 {
     public class MainViewModel : INotifyPropertyChanged
     {
+        private const string FileFilter = "Text files (*.txt)|*.txt|All files (*.*)|*.*";
+        private const string AppName = "Text Editor";
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         private TextDocument _document = new TextDocument();
         private string? _filePath;
+        private bool _isModified;
+        private bool _useCrlf = true;
+        private Encoding _encoding = new UTF8Encoding(false);
 
         public TextDocument Document
         {
@@ -22,70 +29,190 @@ namespace TextEditor.ViewModels
                 if (ReferenceEquals(_document, value))
                     return;
 
+                _document.Changed -= OnDocumentChanged;
                 _document = value;
+                _document.Changed += OnDocumentChanged;
+
                 OnPropertyChanged(nameof(Document));
             }
         }
 
+        public string? FilePath
+        {
+            get => _filePath;
+            private set
+            {
+                _filePath = value;
+                OnPropertyChanged(nameof(FilePath));
+                OnPropertyChanged(nameof(Title));
+            }
+        }
+
+        public bool IsModified
+        {
+            get => _isModified;
+            private set
+            {
+                if (_isModified == value)
+                    return;
+
+                _isModified = value;
+                OnPropertyChanged(nameof(IsModified));
+                OnPropertyChanged(nameof(Title));
+            }
+        }
+
+        public string Title
+        {
+            get
+            {
+                string name = _filePath is null ? "Untitled" : Path.GetFileName(_filePath);
+                return $"{(_isModified ? "*" : string.Empty)}{name} - {AppName}";
+            }
+        }
+
         public ICommand NewFile { get; }
+        public ICommand Open { get; }
         public ICommand Save { get; }
         public ICommand SaveAs { get; }
-        public ICommand? Exit { get; }
+        public ICommand Exit { get; }
 
         public MainViewModel()
         {
+            _document.Changed += OnDocumentChanged;
+
             NewFile = new NewFileCommand(CreateDocument);
-            Save = new SaveCommand(SaveDocument);
-            SaveAs = new SaveAsCommand(SaveDocumentAs);
+            Open = new OpenFileCommand(OpenDocument);
+            Save = new SaveCommand(() => SaveDocument());
+            SaveAs = new SaveAsCommand(() => SaveDocumentAs());
+            Exit = new ExitCommand(() => Application.Current.MainWindow?.Close());
+        }
+
+        private void OnDocumentChanged(object? sender, EventArgs e)
+        {
+            IsModified = true;
+        }
+
+        public bool ConfirmDiscardChanges()
+        {
+            if (!IsModified)
+                return true;
+
+            string name = _filePath is null ? "Untitled" : Path.GetFileName(_filePath);
+
+            MessageBoxResult result = MessageBox.Show(
+                $"Do you want to save changes to {name}?",
+                AppName,
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+
+            return result switch
+            {
+                MessageBoxResult.Yes => SaveDocument(),
+                MessageBoxResult.No => true,
+                _ => false
+            };
         }
 
         private void CreateDocument()
         {
-            Document = new TextDocument();
-            _filePath = null;
-        }
-
-        private void SaveDocument()
-        {
-            if (_filePath is null)
-            {
-                SaveDocumentAs();
+            if (!ConfirmDiscardChanges())
                 return;
-            }
 
-            WriteToFile(_filePath);
+            Document = new TextDocument();
+            _useCrlf = true;
+            _encoding = new UTF8Encoding(false);
+            FilePath = null;
+            IsModified = false;
         }
 
-        private void SaveDocumentAs()
+        private void OpenDocument()
         {
-            var dialog = new SaveFileDialog
+            if (!ConfirmDiscardChanges())
+                return;
+
+            var dialog = new OpenFileDialog
             {
-                Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
-                DefaultExt = ".txt",
-                FileName = _filePath is null ? string.Empty : Path.GetFileName(_filePath)
+                Filter = FileFilter,
+                CheckFileExists = true
             };
 
             if (dialog.ShowDialog() != true)
                 return;
 
-            _filePath = dialog.FileName;
-            WriteToFile(_filePath);
-        }
+            string content;
+            Encoding encoding;
 
-        private void WriteToFile(string path)
-        {
             try
             {
-                File.WriteAllText(path, Document.ToString());
+                using var reader = new StreamReader(dialog.FileName, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
+                content = reader.ReadToEnd();
+                encoding = reader.CurrentEncoding;
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show($"Failed to open file:\n{ex.Message}", "Open error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            _useCrlf = content.Contains("\r\n") || !content.Contains('\n');
+            _encoding = encoding;
+
+            var document = new TextDocument(content.Replace("\r\n", "\n").Replace('\r', '\n'));
+            document.SetCursorPosition(0);
+
+            Document = document;
+            FilePath = dialog.FileName;
+            IsModified = false;
+        }
+
+        private bool SaveDocument()
+        {
+            if (_filePath is null)
+                return SaveDocumentAs();
+
+            return WriteToFile(_filePath);
+        }
+
+        private bool SaveDocumentAs()
+        {
+            var dialog = new SaveFileDialog
+            {
+                Filter = FileFilter,
+                DefaultExt = ".txt",
+                FileName = _filePath is null ? "Untitled.txt" : Path.GetFileName(_filePath),
+                InitialDirectory = _filePath is null ? string.Empty : Path.GetDirectoryName(_filePath) ?? string.Empty
+            };
+
+            if (dialog.ShowDialog() != true)
+                return false;
+
+            if (!WriteToFile(dialog.FileName))
+                return false;
+
+            FilePath = dialog.FileName;
+            return true;
+        }
+
+        private bool WriteToFile(string path)
+        {
+            string text = Document.ToString();
+
+            if (_useCrlf)
+                text = text.Replace("\n", "\r\n");
+
+            try
+            {
+                File.WriteAllText(path, text, _encoding);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 MessageBox.Show($"Failed to save file:\n{ex.Message}", "Save error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
-            catch (UnauthorizedAccessException ex)
-            {
-                MessageBox.Show($"No permission to write:\n{ex.Message}", "Save error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+
+            IsModified = false;
+            return true;
         }
 
         protected void OnPropertyChanged(string propertyName)
